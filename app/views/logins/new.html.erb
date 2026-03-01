@@ -20,6 +20,31 @@
       <%= form.submit "#{t('.continue')} →" %>
     <% end %>
 
+    <div class="passkey-divider" x-data="passkeyLogin()" x-show="browserSupported" x-cloak>
+      <div class="divider-line"><span><%= t(".or") %></span></div>
+
+      <%= form_with url: verify_passkey_login_path, method: :post, local: true, id: "passkey-login-form" do |form| %>
+        <%= form.hidden_field :credential_data, id: "passkey-credential-data" %>
+        <%= hidden_field_tag :return_to, params[:return_to] if params[:return_to].present? %>
+        <%= hidden_field_tag :fingerprint, nil, id: 'passkey-fingerprint' %>
+        <%= hidden_field_tag :timezone, nil, id: 'passkey-timezone' %>
+      <% end %>
+
+      <div x-show="error" x-cloak class="passkey-login-error" role="alert">
+        <p x-text="error"></p>
+      </div>
+
+      <button
+        type="button"
+        class="passkey-login-btn"
+        x-on:click="authenticate()"
+        x-bind:disabled="loading">
+        <span class="webauthn-icon"><%= inline_icon("fingerprint", size: 16) %></span>
+        <span x-show="!loading"><%= t(".sign_in_with_passkey") %></span>
+        <span x-show="loading" x-cloak><%= t(".authenticating_passkey") %></span>
+      </button>
+    </div>
+
     <footer>
       <p>
         <%= t(".no_account") %>
