@@ -351,9 +351,17 @@ en:
       subtitle: Sign in to Hack Club Auth
       email_label: Email address
       continue: Continue
+      or: or
+      sign_in_with_passkey: Sign in with a passkey
+      authenticating_passkey: Authenticating...
       no_account: Don't have an account?
       signup: Make one
       free: ", it's free!"
+    verify_passkey:
+      passkey_not_found: "Passkey not recognized. Please try again or sign in with email."
+      account_not_found: "Could not find an account for this passkey."
+      passkey_failed: "Passkey verification failed. Please try again or use email instead."
+      unexpected_error: "An unexpected error occurred. Please try again."
     welcome:
       email_help: "This'll be the email you use across Hack Club. We recommend using your personal email. If you already have a Hack Club account, just put your existing email in here :-)"
       continue: Continue

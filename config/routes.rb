@@ -289,6 +289,8 @@ Rails.application.routes.draw do
 
   get "/login", to: "logins#new", as: :login
   post "/login", to: "logins#create"
+  post "/login/passkey/options", to: "logins#passkey_options", as: :passkey_login_options
+  post "/login/passkey/verify", to: "logins#verify_passkey", as: :verify_passkey_login
   get "/login/:id", to: "logins#show", as: :login_attempt
   post "/login/:id/verify", to: "logins#verify", as: :verify_login_attempt
   post "/login/:id/resend", to: "logins#resend", as: :resend_login_attempt

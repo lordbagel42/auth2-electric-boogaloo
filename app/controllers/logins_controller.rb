@@ -7,10 +7,12 @@ class LoginsController < ApplicationController
 
     WEBAUTHN_SESSION_KEY = :webauthn_authentication_challenge
 
+    PASSKEY_SESSION_KEY = :passkey_authentication_challenge
+
     skip_before_action :authenticate_identity!
     before_action :set_return_to, only: [ :new, :create ]
-    before_action :set_attempt, except: [ :new, :create ]
-    before_action :validate_browser_token, except: [ :new, :create ]
+    before_action :set_attempt, except: [ :new, :create, :passkey_options, :verify_passkey ]
+    before_action :validate_browser_token, except: [ :new, :create, :passkey_options, :verify_passkey ]
     before_action :ensure_no_user!
 
     def new
@@ -172,6 +174,86 @@ class LoginsController < ApplicationController
         @attempt.update!(authentication_factors: factors)
 
         handle_post_verification_redirect
+    end
+
+    def passkey_options
+        options = generate_discoverable_authentication_options(
+            session_key: PASSKEY_SESSION_KEY,
+            user_verification: "required"
+        )
+        render json: options
+    end
+
+    def verify_passkey
+        flash.clear
+
+        credential_data = JSON.parse(params[:credential_data])
+
+        credential = verify_discoverable_credential(
+            credential_data: credential_data,
+            session_key: PASSKEY_SESSION_KEY
+        )
+
+        unless credential
+            flash[:error] = t(".passkey_not_found")
+            redirect_to login_path(return_to: params[:return_to])
+            return
+        end
+
+        identity = credential.identity
+
+        unless identity
+            flash[:error] = t(".account_not_found")
+            redirect_to login_path
+            return
+        end
+
+        if identity.locked?
+            flash[:error] = "Your account has been locked."
+            redirect_to login_path
+            return
+        end
+
+        # Create a completed login attempt for audit trail
+        attempt = LoginAttempt.create!(
+            identity: identity,
+            authentication_factors: { webauthn: true },
+            provenance: "login",
+            next_action: "home",
+            return_to: params[:return_to]
+        )
+
+        fp_info = fingerprint_info
+
+        # Sign in directly - WebAuthn is sufficient as a single factor
+        identity_session = sign_in(identity: identity, fingerprint_info: fp_info)
+        attempt.update!(session: identity_session)
+
+        track_event("login.completed", has_mfa: identity.use_two_factor_authentication?, next_action: attempt.next_action, scenario: analytics_scenario_from_return_to(attempt.return_to))
+
+        scenario = scenario_for_identity(identity)
+        if identity.slack_id.blank? && (scenario.should_create_slack? || attempt.next_action == "slack")
+            provision_slack_on_first_login(scenario)
+        end
+
+        flash[:success] = "Logged in!"
+        safe_return_to = attempt.return_to
+        begin
+            redirect_to safe_return_to.presence || root_path
+        rescue ActionController::Redirecting::UnsafeRedirectError
+            redirect_to root_path
+        end
+    rescue WebAuthn::Error => e
+        Rails.logger.error "Passkey login error: #{e.message}"
+        flash[:error] = t(".passkey_failed")
+        redirect_to login_path(return_to: params[:return_to])
+    rescue SessionsHelper::AccountLockedError => e
+        flash[:error] = e.message
+        redirect_to login_path
+    rescue => e
+        Rails.logger.error "Unexpected passkey login error: #{e.message}"
+        flash[:error] = t(".unexpected_error")
+        redirect_to login_path(return_to: params[:return_to])
     end
 
     def webauthn

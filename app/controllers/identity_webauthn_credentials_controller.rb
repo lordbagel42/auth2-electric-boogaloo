@@ -20,7 +20,7 @@ class IdentityWebauthnCredentialsController < ApplicationController
       exclude: current_identity.webauthn_credentials.raw_credential_ids,
       authenticator_selection: {
         user_verification: "required",
-        resident_key: "preferred"
+        resident_key: "required"
       }
     )
 
